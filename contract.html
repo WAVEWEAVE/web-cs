@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>계약서 생성기 | Web Agency</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* 계약서 맞춤형 스타일 추가 */
+    .app-header .header-inner { max-width: 1400px; }
+    .app-main { max-width: 1400px; }
+    .contract-document {
+      width: 794px;
+      height: 1123px;
+      padding: 96px; /* 워드 기본 여백(약 2.54cm = 96px) 통일 */
+      margin: 0 auto 40px auto;
+      background: #fff;
+      position: relative;
+      font-family: var(--font);
+      color: var(--black);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05); /* 종이 질감 그림자 */
+      box-sizing: border-box;
+      overflow: hidden; /* Force BFC to contain child margins/text correctly */
+      flex: none; /* 플렉스 박스가 높이 쪼그라뜨리는 것 완전 방지 */
+    }
+    
+    .preview-scroll {
+      display: block !important; /* flexbox의 상하 늘어남(shrink) 버그를 피해 block으로 완전히 전환 */
+      text-align: left; /* 문서는 중앙 정렬 되더라도 자체는 left */
+      padding: 56px 0 !important;
+    }
+    
+    .contract-title {
+      font-size: 32px;
+      font-weight: 800;
+      text-align: center;
+      margin-bottom: 40px;
+      letter-spacing: -1px;
+    }
+    .contract-preamble {
+      font-size: 13px;
+      line-height: 1.8;
+      margin-bottom: 30px;
+      text-align: justify;
+    }
+    .contract-articles {
+      font-size: 13px;
+      line-height: 1.8;
+      margin-bottom: 50px;
+    }
+    .contract-article {
+      margin-bottom: 20px;
+    }
+    .contract-signatures {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 60px;
+    }
+    .signature-box {
+      width: 48%;
+    }
+    .signature-title {
+      font-weight: 700;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+    .signature-row {
+      display: flex;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+    .signature-label {
+      width: 80px;
+      color: var(--gray-mid);
+    }
+    .signature-value {
+      font-weight: 600;
+      flex: 1;
+    }
+    .signature-sign {
+      margin-top: 30px;
+      display: flex;
+      justify-content: flex-end;
+      align-items: flex-end;
+      height: 40px;
+      font-size: 13px;
+    }
+    
+    /* 인쇄(PDF 저장) 시 A4 페이징 최적화 */
+    @media print {
+      @page {
+        size: A4;
+        margin: 0; /* 문서 내부 패딩(96px)이 여백 역할을 대신함 */
+      }
+      body, html {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        height: auto !important;
+      }
+      /* 메인 편집 화면 완벽 숨김 (빈 공간 방지) */
+      .app-wrapper {
+        display: none !important;
+      }
+      
+      /* 미리보기 요소를 최상단으로 끌어올림 (absolute 해제) */
+      #previewOverlay { 
+        position: static !important; 
+        display: block !important; 
+        background: #fff !important; 
+        width: 100% !important;
+        height: auto !important;
+      }
+      #previewOverlay * { visibility: visible; }
+      
+      .preview-scroll {
+        position: static !important;
+        display: block !important;
+        padding: 0 !important;
+        background: #fff !important;
+        overflow: visible !important;
+      }
+
+      .contract-document {
+        width: 100% !important;
+        height: 100vh !important;
+        max-height: 100vh !important;
+        overflow: hidden !important; /* 소수점 픽셀에 의한 빈 페이지 생성 원천 차단 */
+        margin: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        page-break-inside: avoid !important;
+        /* 패딩은 화면의 JS 계산값(96px)을 유지하여 레이아웃 보존 */
+      }
+      .contract-document:last-child {
+        page-break-after: auto !important;
+      }
+      .preview-toolbar { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 앱 UI (편집 화면) -->
+  <div class="app-wrapper">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="logo-area">
+          <div class="logo-icon">✦</div>
+          <span class="logo-text">ContractGen</span>
+        </div>
+        <div class="header-actions">
+          <a href="index.html" class="btn btn-ghost" style="text-decoration:none;">견적서로 이동</a>
+          <a href="sign.html" class="btn btn-ghost" style="text-decoration:none;">서명하기</a>
+          <button class="btn btn-ghost" id="shareBtn">🔗 공유 링크 복사</button>
+          <button class="btn btn-ghost" id="resetBtn">초기화</button>
+          <button class="btn btn-primary" id="previewBtn">
+            <span>미리보기 / 출력</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <div class="editor-layout">
+
+        <!-- 왼쪽 패널: 계약서 설정 -->
+        <aside class="sidebar">
+          <section class="card">
+            <h2 class="card-title"><span class="card-icon">🏢</span> 에이전시 정보 (을 - 수행처)</h2>
+            <div class="form-group"><label>회사명</label><input type="text" id="agencyName" /></div>
+            <div class="form-group"><label>대표자</label><input type="text" id="agencyCeo" placeholder="대표자명" /></div>
+            <div class="form-group"><label>주소</label><input type="text" id="agencyAddress" placeholder="주소를 입력하세요" /></div>
+            <div class="form-group"><label>사업자번호</label><input type="text" id="agencyBizNum" /></div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title"><span class="card-icon">👤</span> 고객 정보 (갑 - 발주처)</h2>
+            <div class="form-group"><label>고객사명</label><input type="text" id="clientName" placeholder="예) (주)클라이언트" /></div>
+            <div class="form-group"><label>대표자</label><input type="text" id="clientCeo" placeholder="대표자명" /></div>
+            <div class="form-group"><label>주소</label><input type="text" id="clientAddress" placeholder="주소를 입력하세요" /></div>
+            <div class="form-group"><label>사업자번호</label><input type="text" id="clientBizNum" placeholder="000-00-00000" /></div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title"><span class="card-icon">📋</span> 계약 기본 정보</h2>
+            <div class="form-group"><label>계약명</label><input type="text" id="contractName" placeholder="예) 브랜드 웹사이트 구축 계약" /></div>
+            <div class="form-group"><label>계약 금액 (VAT 포함)</label><input type="number" id="contractAmount" placeholder="0" /></div>
+            <div class="form-group"><label>계약일</label><input type="date" id="contractDate" /></div>
+            <div class="form-group"><label>계약 기간 (시작)</label><input type="date" id="startDate" /></div>
+            <div class="form-group"><label>계약 기간 (종료)</label><input type="date" id="endDate" /></div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title"><span class="card-icon">✍️</span> 서명 및 도장</h2>
+            <div class="form-group">
+              <label>위탁자(갑) 서명/도장</label>
+              <div class="signature-input-group" style="display: flex; gap: 8px; align-items: center;">
+                <button type="button" class="btn btn-ghost" id="clientSignBtn" style="flex: 1; padding: 8px;">그리기</button>
+                <button type="button" class="btn btn-primary" id="clientAutoSealBtn" style="flex: 1; padding: 8px;">자동 생성</button>
+                <input type="file" id="clientSignUpload" accept="image/png, image/jpeg" style="display: none;" />
+                <button type="button" class="btn btn-ghost" onclick="document.getElementById('clientSignUpload').click()" style="flex: 1; padding: 8px;">업로드</button>
+                <img id="clientSignPreview" src="" style="height: 30px; display: none; border: 1px solid var(--gray-light); border-radius: 4px; padding: 2px; background: #fff;" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>수탁자(을) 서명/도장</label>
+              <div class="signature-input-group" style="display: flex; gap: 8px; align-items: center;">
+                <button type="button" class="btn btn-ghost" id="agencySignBtn" style="flex: 1; padding: 8px;">그리기</button>
+                <button type="button" class="btn btn-primary" id="agencyAutoSealBtn" style="flex: 1; padding: 8px;">자동 생성</button>
+                <input type="file" id="agencySignUpload" accept="image/png, image/jpeg" style="display: none;" />
+                <button type="button" class="btn btn-ghost" onclick="document.getElementById('agencySignUpload').click()" style="flex: 1; padding: 8px;">업로드</button>
+                <img id="agencySignPreview" src="" style="height: 30px; display: none; border: 1px solid var(--gray-light); border-radius: 4px; padding: 2px; background: #fff;" />
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <!-- 오른쪽 패널: 계약 조항 편집 -->
+        <div class="main-panel">
+          <div class="items-header">
+            <h2 class="section-title">계약 조항 편집</h2>
+          </div>
+          <div style="margin-top: 16px;">
+            <p style="font-size: 11px; color: var(--gray-mid); margin-bottom: 12px;">※ <code>{계약명}</code>, <code>{계약금액}</code>, <code>{시작일}</code>, <code>{종료일}</code>를 입력하시면 왼쪽 설정값으로 자동 치환됩니다. 단락을 띄우면 조항이 나뉩니다.</p>
+            <textarea id="contractTerms" style="width: 100%; height: 750px; padding: 20px; font-family: var(--font); font-size: 13px; line-height: 1.8; border: 1px solid var(--gray-light); border-radius: 4px; resize: vertical; background: transparent;"></textarea>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 미리보기 / 출력 화면 -->
+  <div class="preview-overlay hidden" id="previewOverlay">
+    <div class="preview-toolbar">
+      <button class="btn btn-ghost" id="closePreviewBtn">← 편집으로 돌아가기</button>
+      <div class="preview-toolbar-right">
+        <button class="btn btn-primary" onclick="window.print()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          PDF 저장 / 인쇄
+        </button>
+      </div>
+    </div>
+    <div class="preview-scroll">
+      <div class="contract-document" id="contractDocument"></div>
+    </div>
+  </div>
+
+  <!-- 전자 서명 캔버스 모달 -->
+  <div class="modal" id="signModal" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1000; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center;">
+    <div class="modal-content" style="background: #fff; padding: 24px; border-radius: 8px; width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+      <h3 style="margin-top: 0; margin-bottom: 16px; font-weight: 700; font-size: 16px;">마우스/터치로 서명해주세요</h3>
+      <div style="border: 2px dashed var(--gray-light); border-radius: 4px; background: #fafafa; margin-bottom: 16px;">
+        <canvas id="signCanvas" width="352" height="150" style="display: block; cursor: crosshair; touch-action: none; background: transparent;"></canvas>
+      </div>
+      <div style="display: flex; gap: 8px; justify-content: flex-end;">
+        <button type="button" class="btn btn-ghost" id="signClearBtn">지우기</button>
+        <button type="button" class="btn btn-ghost" id="signCancelBtn">취소</button>
+        <button type="button" class="btn btn-primary" id="signSaveBtn">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="contract.js"></script>
+</body>
+</html>

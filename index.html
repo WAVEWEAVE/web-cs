@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>견적서 생성기 | Web Agency</title>
+  <meta name="description" content="웹 에이전시 전용 견적서 생성기. 프로젝트 항목을 입력하고 PDF로 출력하세요." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <!-- 앱 UI (편집 화면) -->
+  <div class="app-wrapper" id="appWrapper">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="logo-area">
+          <div class="logo-icon">✦</div>
+          <span class="logo-text">QuoteGen</span>
+        </div>
+        <div class="header-actions">
+          <a href="contract.html" class="btn btn-ghost" style="text-decoration:none;">계약서 만들기</a>
+          <a href="sign.html" class="btn btn-ghost" style="text-decoration:none;">서명하기</a>
+          <button class="btn btn-ghost" id="resetBtn">초기화</button>
+          <button class="btn btn-primary" id="previewBtn">
+            <span>미리보기 / 출력</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 9V2h12v7" />
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+              <rect x="6" y="14" width="12" height="8" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <div class="editor-layout">
+
+        <!-- 왼쪽 패널: 견적서 설정 -->
+        <aside class="sidebar">
+          <section class="card">
+            <h2 class="card-title">
+              <span class="card-icon">🏢</span> 에이전시 정보
+            </h2>
+            <div class="form-group">
+              <label>회사명</label>
+              <input type="text" id="agencyName" placeholder="예) 스튜디오 픽셀" />
+            </div>
+            <div class="form-group">
+              <label>담당자</label>
+              <input type="text" id="agencyManager" placeholder="홍길동" />
+            </div>
+            <div class="form-group">
+              <label>사업자번호</label>
+              <input type="text" id="agencyBizNum" placeholder="000-00-00000" />
+            </div>
+            <div class="form-group">
+              <label>연락처</label>
+              <input type="text" id="agencyPhone" placeholder="010-0000-0000" />
+            </div>
+            <div class="form-group">
+              <label>이메일</label>
+              <input type="email" id="agencyEmail" placeholder="hello@studio.kr" />
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title">
+              <span class="card-icon">👤</span> 고객 정보
+            </h2>
+            <div class="form-group">
+              <label>고객사명</label>
+              <input type="text" id="clientName" placeholder="예) (주)클라이언트" />
+            </div>
+            <div class="form-group">
+              <label>담당자</label>
+              <input type="text" id="clientManager" placeholder="김담당" />
+            </div>
+            <div class="form-group">
+              <label>연락처</label>
+              <input type="text" id="clientPhone" placeholder="010-0000-0000" />
+            </div>
+            <div class="form-group">
+              <label>이메일</label>
+              <input type="email" id="clientEmail" placeholder="client@company.com" />
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title">
+              <span class="card-icon">📋</span> 견적서 설정
+            </h2>
+            <div class="form-group">
+              <label>견적서 번호</label>
+              <input type="text" id="quoteNumber" placeholder="자동생성" />
+            </div>
+            <div class="form-group">
+              <label>견적일</label>
+              <input type="date" id="quoteDate" />
+            </div>
+            <div class="form-group">
+              <label>유효기간</label>
+              <input type="date" id="quoteExpiry" />
+            </div>
+            <div class="form-group">
+              <label>프로젝트명</label>
+              <input type="text" id="projectName" placeholder="예) 브랜드 웹사이트 구축" />
+            </div>
+            <div class="form-group">
+              <label>부가세</label>
+              <select id="vatOption">
+                <option value="included">포함 (10%)</option>
+                <option value="excluded">별도 (10%)</option>
+                <option value="none">미적용</option>
+              </select>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 class="card-title">
+              <span class="card-icon">📝</span> 비고 / 특이사항
+            </h2>
+            <div class="form-group">
+              <textarea id="quoteNote" rows="4"
+                placeholder="결제 조건, 납기일, 주의사항 등을 입력하세요.&#10;예) 계약금 50% 선입금, 잔금 납품 후 30일 이내"></textarea>
+            </div>
+          </section>
+        </aside>
+
+        <!-- 오른쪽 패널: 항목 편집 -->
+        <div class="main-panel">
+          <div class="items-header">
+            <h2 class="section-title">견적 항목</h2>
+            <button class="btn btn-add" id="addItemBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+              </svg>
+              항목 추가
+            </button>
+          </div>
+
+          <div class="items-table-wrapper">
+            <table class="items-table">
+              <thead>
+                <tr>
+                  <th class="col-num">#</th>
+                  <th class="col-category">분류</th>
+                  <th class="col-name">작업명</th>
+                  <th class="col-price">단가</th>
+                  <th class="col-tax">세액</th>
+                  <th class="col-total">금액</th>
+                  <th class="col-del"></th>
+                </tr>
+              </thead>
+              <tbody id="itemsBody"></tbody>
+            </table>
+          </div>
+
+          <!-- 합계 -->
+          <div class="summary-area">
+            <div class="summary-box">
+              <div class="summary-row">
+                <span>공급가액</span>
+                <span id="supplyAmount">0 원</span>
+              </div>
+              <div class="summary-row vat-row">
+                <span id="vatLabel">부가세 (10%)</span>
+                <span id="vatAmount">0 원</span>
+              </div>
+              <div class="summary-row total-row">
+                <span>최종 합계</span>
+                <span id="totalAmount">0 원</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- 미리보기 / 출력 화면 -->
+  <div class="preview-overlay hidden" id="previewOverlay">
+    <div class="preview-toolbar">
+      <button class="btn btn-ghost" id="closePreviewBtn">← 편집으로 돌아가기</button>
+      <div class="preview-toolbar-right">
+        <button class="btn btn-primary" onclick="window.print()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 9V2h12v7" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect x="6" y="14" width="12" height="8" />
+          </svg>
+          PDF 저장 / 인쇄
+        </button>
+      </div>
+    </div>
+    <div class="preview-scroll">
+      <div class="quote-document" id="quoteDocument"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>

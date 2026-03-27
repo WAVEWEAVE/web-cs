@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF 서명 | SignGen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    /* ===== Sign page specific styles ===== */
+    .sign-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 48px 120px;
+    }
+
+    /* Upload zone */
+    .upload-zone {
+      width: 100%;
+      max-width: 680px;
+      border: 2px dashed var(--gray-light);
+      border-radius: 4px;
+      padding: 64px 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: transparent;
+      margin-bottom: 48px;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag-over {
+      border-color: var(--black);
+      background: rgba(0,0,0,0.02);
+    }
+
+    .upload-zone.hidden {
+      display: none;
+    }
+
+    .upload-icon {
+      font-size: 36px;
+      margin-bottom: 16px;
+      opacity: 0.4;
+      display: block;
+    }
+
+    .upload-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--black);
+      margin-bottom: 8px;
+    }
+
+    .upload-sub {
+      font-size: 12px;
+      color: var(--gray-mid);
+    }
+
+    /* PDF viewer */
+    .pdf-viewer {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .pdf-viewer.hidden {
+      display: none;
+    }
+
+    .pdf-page-wrapper {
+      position: relative;
+      display: inline-block;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      background: #fff;
+      cursor: default;
+    }
+
+    .pdf-page-wrapper.placement-mode {
+      cursor: crosshair;
+    }
+
+    .pdf-page-wrapper canvas {
+      display: block;
+    }
+
+    .pdf-page-label {
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--gray-mid);
+      text-align: center;
+      letter-spacing: 0.5px;
+    }
+
+    /* Signature overlay on page */
+    .sign-placement {
+      position: absolute;
+      cursor: move;
+      user-select: none;
+    }
+
+    .sign-placement img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .sign-placement .remove-btn {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 20px;
+      height: 20px;
+      background: var(--black);
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      font-size: 11px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.15s;
+      padding: 0;
+    }
+
+    .sign-placement:hover .remove-btn {
+      opacity: 1;
+    }
+
+    /* Floating toolbar */
+    .sign-toolbar {
+      position: fixed;
+      bottom: 36px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      background: var(--cream);
+      border: 1px solid var(--black);
+      padding: 10px 20px;
+      z-index: 300;
+    }
+
+    .sign-toolbar .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .placement-hint {
+      font-size: 12px;
+      color: var(--gray-text);
+      padding-right: 4px;
+      display: none;
+    }
+
+    .placement-hint.visible {
+      display: block;
+    }
+
+    /* ===== Signature Modal ===== */
+    .sign-modal-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 1000;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sign-modal-overlay.open {
+      display: flex;
+    }
+
+    .sign-modal {
+      background: #fff;
+      padding: 28px;
+      border-radius: 4px;
+      width: 460px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+
+    .sign-modal h3 {
+      margin: 0 0 20px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    /* Tabs */
+    .modal-tabs {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--gray-light);
+      margin-bottom: 20px;
+    }
+
+    .modal-tab {
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: var(--gray-mid);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      font-family: var(--font);
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .modal-tab.active {
+      color: var(--black);
+      border-bottom-color: var(--black);
+    }
+
+    .modal-tab-panel {
+      display: none;
+    }
+
+    .modal-tab-panel.active {
+      display: block;
+    }
+
+    /* Draw tab */
+    .canvas-wrapper {
+      border: 2px dashed var(--gray-light);
+      border-radius: 4px;
+      background: #fafafa;
+      margin-bottom: 16px;
+    }
+
+    #signCanvas {
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+      background: transparent;
+    }
+
+    /* Auto-generate tab */
+    .auto-name-group {
+      margin-bottom: 16px;
+    }
+
+    .auto-name-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--gray-mid);
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .auto-name-group input {
+      width: 100%;
+      padding: 8px 0;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--gray-light);
+      font-family: var(--font);
+      font-size: 14px;
+      color: var(--black);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .auto-name-group input:focus {
+      border-bottom-color: var(--black);
+    }
+
+    .auto-preview-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 120px;
+      border: 1px solid var(--gray-light);
+      border-radius: 4px;
+      margin-bottom: 16px;
+      background: #fafafa;
+    }
+
+    #autoSealPreview {
+      display: block;
+    }
+
+    /* Upload tab */
+    .upload-img-zone {
+      border: 2px dashed var(--gray-light);
+      border-radius: 4px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: border-color 0.2s;
+    }
+
+    .upload-img-zone:hover {
+      border-color: var(--black);
+    }
+
+    .upload-img-zone p {
+      font-size: 12px;
+      color: var(--gray-mid);
+      margin: 0;
+    }
+
+    #uploadPreviewImg {
+      display: none;
+      max-height: 80px;
+      margin: 0 auto;
+    }
+
+    /* Modal footer */
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    /* ===== Print ===== */
+    @media print {
+      .app-wrapper { display: none !important; }
+      .sign-toolbar { display: none !important; }
+      .sign-modal-overlay { display: none !important; }
+      .upload-zone { display: none !important; }
+      .remove-btn { display: none !important; }
+      .pdf-page-label { display: none !important; }
+      body { background: #fff !important; }
+      .sign-main { padding: 0 !important; }
+      .pdf-viewer {
+        gap: 0 !important;
+      }
+      .pdf-page-wrapper {
+        box-shadow: none !important;
+        page-break-after: always;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper" id="appWrapper">
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="logo-area">
+          <div class="logo-icon">✦</div>
+          <span class="logo-text">SignGen</span>
+        </div>
+        <div class="header-actions">
+        </div>
+      </div>
+    </header>
+
+    <main class="sign-main">
+      <!-- Upload zone -->
+      <div class="upload-zone" id="uploadZone">
+        <span class="upload-icon">📄</span>
+        <div class="upload-title">PDF 파일을 드래그하거나 클릭하여 업로드하세요</div>
+        <div class="upload-sub">서명을 추가하고 PDF로 저장할 수 있습니다</div>
+        <input type="file" id="pdfFileInput" accept="application/pdf" style="display:none;" />
+      </div>
+
+      <!-- PDF viewer -->
+      <div class="pdf-viewer hidden" id="pdfViewer"></div>
+    </main>
+  </div>
+
+  <!-- Floating toolbar -->
+  <div class="sign-toolbar" id="signToolbar">
+    <span class="placement-hint" id="placementHint">서명을 놓을 위치를 클릭하세요 &nbsp;(ESC 취소)</span>
+    <button class="btn btn-primary" id="addSignBtn">서명 추가</button>
+    <button class="btn btn-primary" id="savePdfBtn" disabled>PDF 저장</button>
+  </div>
+
+  <!-- Signature Modal -->
+  <div class="sign-modal-overlay" id="signModalOverlay">
+    <div class="sign-modal">
+      <h3>서명 추가</h3>
+
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-tab="draw">그리기</button>
+        <button class="modal-tab" data-tab="auto">자동생성</button>
+        <button class="modal-tab" data-tab="upload">업로드</button>
+      </div>
+
+      <!-- Draw tab -->
+      <div class="modal-tab-panel active" id="tabDraw">
+        <div class="canvas-wrapper">
+          <canvas id="signCanvas" width="404" height="150"></canvas>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-start;">
+          <button class="btn btn-ghost" id="signClearBtn">지우기</button>
+        </div>
+      </div>
+
+      <!-- Auto-generate tab -->
+      <div class="modal-tab-panel" id="tabAuto">
+        <div class="auto-name-group">
+          <label>이름 (도장에 사용됩니다)</label>
+          <input type="text" id="autoNameInput" placeholder="예) 홍길동" />
+        </div>
+        <div class="auto-preview-wrap">
+          <canvas id="autoSealPreview" width="120" height="120"></canvas>
+        </div>
+        <button class="btn btn-ghost" id="generateSealBtn" style="width:100%;">도장 생성</button>
+      </div>
+
+      <!-- Upload tab -->
+      <div class="modal-tab-panel" id="tabUpload">
+        <div class="upload-img-zone" id="uploadImgZone">
+          <img id="uploadPreviewImg" alt="업로드된 서명" />
+          <p id="uploadImgPrompt">PNG / JPG 이미지를 클릭하여 선택하세요</p>
+          <input type="file" id="signImgInput" accept="image/png, image/jpeg" style="display:none;" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="modalCancelBtn">취소</button>
+        <button class="btn btn-primary" id="modalApplyBtn">적용</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="sign.js"></script>
+</body>
+</html>
